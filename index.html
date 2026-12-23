@@ -28,6 +28,7 @@ h1,#home button{font-family:Sora,system-ui,sans-serif}
 .choose button{padding:16px;font-weight:600;border-radius:12px}
 .choose button:not(.main){border:2px solid var(--accent)}
 button:focus-visible{outline:3px solid #ffc857;outline-offset:2px}
+textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px}.entry{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;margin-top:8px}
 </style>
 <main>
 <section id="home">
@@ -38,7 +39,7 @@ button:focus-visible{outline:3px solid #ffc857;outline-offset:2px}
 <header id="head" hidden><button id="back">Back to home</button><h1>Data Hub</h1><p id="sum">Student registration</p></header>
 <p id="note" class="bad" role="status"></p>
 <nav hidden><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
-<section id="att" hidden><label>Class date<input type="date" id="day"></label><button id="imp" hidden>Upload records saved on this device</button><div id="marks"></div></section>
+<section id="att" hidden><label>Date attended<input type="date" id="day"></label><button id="imp" hidden>Upload records saved on this device</button><div id="marks"></div></section>
 <section id="stu" hidden></section>
 <section id="reg" hidden>
 <label>Full name<input id="name"></label>
@@ -82,9 +83,20 @@ async function load(){
  if(error)return say("Could not load records: "+error.message);
  S={};for(const x of data)S[x.id]={...x,start:x.start_date||""};draw()}
 function send(job){queue=queue.then(async()=>{const {error}=await job();if(error){say("Not saved: "+error.message);await load()}else say("")}).catch(()=>say("Not saved. Check your connection."))}
-function mark(id,change){const s=S[id],d=$("day").value;if(!d)return;
+function mark(id,change,quiet){const s=S[id],d=$("day").value;if(!d)return;
  s.log={...s.log,[d]:{...(s.log||{})[d],...change}};const log=s.log;
- send(()=>sb.from("datahubstudents").update({log}).eq("id",id));draw()}
+ send(()=>sb.from("datahubstudents").update({log}).eq("id",id));if(!quiet)draw()}
+function history(id,s){
+ const d=el("details"),box=el("div");d.append(el("summary","Attendance history"),box);
+ d.ontoggle=()=>{box.replaceChildren();const days=Object.keys(s.log||{}).sort().reverse();
+  if(!days.length)box.append(el("p","No classes recorded yet."));
+  for(const day of days){const a=s.log[day],x=el("div",null,"entry"),r=el("div",null,"row");
+   x.append(el("strong",day+", "+(a.status||"Not marked")),el("p",a.assignment?"Assignment received":"Assignment not in"));
+   if(a.topic)x.append(el("p","Topic: "+a.topic));if(a.notes)x.append(el("p","Notes: "+a.notes));
+   const del=btn("Delete",()=>{if(del.textContent==="Delete"){del.textContent="Tap again to delete";return}
+    delete s.log[day];const log=s.log;send(()=>sb.from("datahubstudents").update({log}).eq("id",id));draw()});
+   r.append(btn("Edit",()=>{$("day").value=day;draw();$("day").scrollIntoView()}),del);x.append(r);box.append(x)}};
+ return d}
 function draw(){
  const list=Object.entries(S).sort((a,b)=>a[1].name.localeCompare(b[1].name));
  $("sum").textContent=list.length+" students, K"+list.reduce((t,[,s])=>t+owes(s),0)+" in unpaid fees";
@@ -95,8 +107,9 @@ function draw(){
   c.append(el("strong",s.name),el("p",done(s)+" of "+s.total+" lessons attended"));
   for(const v of ["Present","Absent","Rescheduled"])r.append(btn(v,()=>mark(id,{status:v}),a.status===v));
   r.append(btn(a.assignment?"Assignment received":"Assignment not in",()=>mark(id,{assignment:!a.assignment}),!!a.assignment));
-  const t=el("input");t.placeholder="Topic covered";t.value=a.topic||"";t.style.cssText="width:100%;margin-top:8px";t.onchange=()=>mark(id,{topic:t.value});
-  c.append(r,t);m.append(c);
+  const t=el("input");t.placeholder="Topic covered";t.value=a.topic||"";t.style.cssText="width:100%;margin-top:8px";t.onchange=()=>mark(id,{topic:t.value},true);
+  const n=el("textarea");n.placeholder="Class notes";n.rows=3;n.value=a.notes||"";n.onchange=()=>mark(id,{notes:n.value},true);
+  c.append(r,t,n,history(id,s));m.append(c);
   const k=el("article"),q=el("div",null,"row");
   k.append(el("strong",s.name),el("p",[s.course,s.start].filter(Boolean).join(", ")),el("p",[s.phone,s.email].filter(Boolean).join(", ")),el("p",done(s)+" of "+s.total+" lessons"),el("p",owes(s)?"Balance K"+owes(s):"No balance",owes(s)?"bad":""));
   const del=btn("Remove",()=>{if(del.textContent==="Remove"){del.textContent="Tap again to remove";return}
