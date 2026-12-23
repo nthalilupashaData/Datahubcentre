@@ -38,7 +38,8 @@ textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink
 </section>
 <header id="head" hidden><button id="back">Back to home</button><h1>Data Hub</h1><p id="sum">Student registration</p></header>
 <p id="note" class="bad" role="status"></p>
-<nav hidden><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-money" aria-pressed="false">Fees</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
+<nav hidden><button id="t-dash" aria-pressed="false">Dashboard</button><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-money" aria-pressed="false">Fees</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
+<section id="dash" hidden></section>
 <section id="att" hidden><label>Date attended<input type="date" id="day"></label><button id="imp" hidden>Upload records saved on this device</button><div id="marks"></div></section>
 <section id="stu" hidden></section>
 <section id="money" hidden></section>
@@ -47,6 +48,7 @@ textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink
 <label>Phone<input id="phone" type="tel"></label>
 <label>Email<input id="email" type="email"></label>
 <label>Course<input id="course" value="Data analysis"></label>
+<label>Course type<select id="course_type"><option value="">Select course type</option><option>Individual</option><option>Group</option><option>Video</option></select></label>
 <label>Start date<input id="start" type="date"></label>
 <div id="adm" hidden>
 <label>Lessons in course<input id="total" type="number" min="1" value="8"></label>
@@ -66,7 +68,7 @@ textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const sb=supabase.createClient("https://newaxozwlfgpgxgfdlni.supabase.co","sb_publishable___bpDtXkIq2AEq5SLQpADA_4vWvKXWh",{auth:{persistSession:false}});
-const $=i=>document.getElementById(i),F=["name","phone","email","course","start","total","fee","paid","prior"];
+const $=i=>document.getElementById(i),F=["course_type","name","phone","email","course","start","total","fee","paid","prior"];
 let S={},admin=false,editing=null,queue=Promise.resolve();
 const now=new Date(),today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 $("day").value=$("start").value=today;
@@ -76,7 +78,7 @@ function btn(text,fn,on){const b=el("button",text);b.type="button";if(on!=null)b
 const done=s=>(+s.prior||0)+Object.values(s.log||{}).filter(a=>a.status==="Present").length;
 const owes=s=>Math.max(0,(+s.fee||0)-(+s.paid||0));
 function row(d,all){
- const r={name:d.name,phone:d.phone,email:d.email,course:d.course,start_date:d.start||null};
+ const r={name:d.name,phone:d.phone,email:d.email,course:d.course,course_type:d.course_type||null,start_date:d.start||null};
  if(all)Object.assign(r,{total:+d.total||8,fee:+d.fee||0,paid:+d.paid||0,prior:+d.prior||0});
  return r}
 async function load(){
@@ -123,8 +125,23 @@ function money(){
    x.append(el("span",p.date+": "+K(p.amount)),del);c.append(x)});
   box.append(c)}
 }
+function dash(){
+ const box=$("dash"),m={},types={};box.replaceChildren();
+ const get=k=>m[k]||(m[k]={n:0,got:0});get(today.slice(0,7));
+ for(const s of Object.values(S)){const c=new Date(s.created_at||Date.now());
+  get(c.getFullYear()+"-"+String(c.getMonth()+1).padStart(2,"0")).n++;
+  const t=s.course_type||"Not set";types[t]=(types[t]||0)+1;
+  for(const p of s.payments||[])get(p.date.slice(0,7)).got+=p.amount}
+ const cur=m[today.slice(0,7)],top=el("article");
+ top.append(el("p","This month"),el("h2",cur.n+" new students"),el("h2",K(cur.got)+" received"),el("p",Object.entries(types).map(([t,n])=>t+": "+n).join(", ")));
+ box.append(top);
+ const maxN=Math.max(1,...Object.values(m).map(x=>x.n)),maxG=Math.max(1,...Object.values(m).map(x=>x.got));
+ for(const k of Object.keys(m).sort().reverse()){const c=el("article"),a=el("progress"),b=el("progress");
+  a.max=maxN;a.value=m[k].n;b.max=maxG;b.value=m[k].got;
+  c.append(el("strong",new Date(k+"-15").toLocaleDateString("en-GB",{month:"long",year:"numeric"})),el("p","Registered: "+m[k].n),a,el("p","Received: "+K(m[k].got)),b);box.append(c)}
+}
 function draw(){
- money();
+ dash();money();
  const list=Object.entries(S).sort((a,b)=>a[1].name.localeCompare(b[1].name));
  $("sum").textContent=list.length+" students, K"+list.reduce((t,[,s])=>t+owes(s),0)+" in unpaid fees";
  const m=$("marks"),u=$("stu");m.replaceChildren();u.replaceChildren();
@@ -138,14 +155,14 @@ function draw(){
   const n=el("textarea");n.placeholder="Class notes";n.rows=3;n.value=a.notes||"";n.onchange=()=>mark(id,{notes:n.value},true);
   c.append(r,t,n,history(id,s));m.append(c);
   const k=el("article"),q=el("div",null,"row");
-  k.append(el("strong",s.name),el("p",[s.course,s.start].filter(Boolean).join(", ")),el("p",[s.phone,s.email].filter(Boolean).join(", ")),el("p",done(s)+" of "+s.total+" lessons"),el("p",owes(s)?"Balance K"+owes(s):"No balance",owes(s)?"bad":""));
+  k.append(el("strong",s.name),el("p",[s.course,s.course_type,s.start].filter(Boolean).join(", ")),el("p",[s.phone,s.email].filter(Boolean).join(", ")),el("p",done(s)+" of "+s.total+" lessons"),el("p",owes(s)?"Balance K"+owes(s):"No balance",owes(s)?"bad":""));
   const del=btn("Remove",()=>{if(del.textContent==="Remove"){del.textContent="Tap again to remove";return}
    if(editing===id)reset();delete S[id];send(()=>sb.from("datahubstudents").delete().eq("id",id));draw()});
   q.append(btn("Edit",()=>{editing=id;F.forEach(f=>$(f).value=s[f]??"");$("save").textContent="Save changes";show("reg")}),del);k.append(q);u.append(k)}
 }
-function show(v){for(const x of ["att","stu","money","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
-function reset(){editing=null;["name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent=admin?"Register student":"Register"}
-for(const x of ["att","stu","money","reg"])$("t-"+x).onclick=()=>show(x);
+function show(v){for(const x of ["dash","att","stu","money","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
+function reset(){editing=null;["course_type","name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent=admin?"Register student":"Register"}
+for(const x of ["dash","att","stu","money","reg"])$("t-"+x).onclick=()=>show(x);
 function page(v){say("");$("home").hidden=v!=="home";$("head").hidden=v==="home";$("reg").hidden=v!=="reg";$("login").hidden=v!=="login";
  $("sum").textContent=v==="login"?"Admin login":"Student registration"}
 $("as-student").onclick=()=>page("reg");$("as-admin").onclick=()=>page("login");$("back").onclick=()=>page("home");
@@ -153,7 +170,7 @@ $("lp").onkeydown=e=>{if(e.key==="Enter")$("in").click()};
 $("day").onchange=draw;
 $("save").onclick=async()=>{
  const d={};F.forEach(f=>d[f]=$(f).value.trim());
- if(!d.name||!d.phone){say("Enter your name and phone number.");return}
+ if(!d.name||!d.phone||!d.course_type){say("Enter your name and phone number, and choose a course type.");return}
  $("save").disabled=true;const id=editing;
  const {error}=id?await sb.from("datahubstudents").update(row(d,true)).eq("id",id):await sb.from("datahubstudents").insert(row(d,admin));
  $("save").disabled=false;
@@ -170,6 +187,6 @@ $("imp").onclick=async()=>{$("imp").disabled=true;
  $("imp").hidden=true;load()};
 sb.auth.onAuthStateChange((ev,session)=>{if(!session||admin)return;admin=true;
  document.querySelector("nav").hidden=false;$("adm").hidden=false;$("login").hidden=true;$("home").hidden=true;$("head").hidden=false;$("back").hidden=true;
- $("imp").hidden=!Object.keys(old).length;reset();show("att");setTimeout(load)});
+ $("imp").hidden=!Object.keys(old).length;reset();show("dash");setTimeout(load)});
 document.addEventListener("visibilitychange",()=>{if(admin&&!document.hidden)queue.then(load)});
 </script>
