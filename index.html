@@ -10,7 +10,7 @@
 :root[data-theme="dark"]{--bg:#101c1d;--card:#182829;--ink:#e6f0ee;--mute:#9db3b2;--line:#31494a;--accent:#57c5bb;--on:#08201e;--bad:#ff9a90;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:640px;margin:auto;padding:16px}h1{margin:0 0 4px;font-size:1.6rem}p{margin:4px 0;color:var(--mute)}
-nav{display:flex;gap:6px;margin:14px 0}
+nav{flex-wrap:wrap;display:flex;gap:6px;margin:14px 0}
 button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
 button{cursor:pointer}button[aria-pressed="true"],.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
 label{display:block;margin:10px 0;color:var(--mute)}label input,label select{display:block;width:100%;margin-top:3px}
@@ -38,9 +38,10 @@ textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink
 </section>
 <header id="head" hidden><button id="back">Back to home</button><h1>Data Hub</h1><p id="sum">Student registration</p></header>
 <p id="note" class="bad" role="status"></p>
-<nav hidden><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
+<nav hidden><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-money" aria-pressed="false">Fees</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
 <section id="att" hidden><label>Date attended<input type="date" id="day"></label><button id="imp" hidden>Upload records saved on this device</button><div id="marks"></div></section>
 <section id="stu" hidden></section>
+<section id="money" hidden></section>
 <section id="reg" hidden>
 <label>Full name<input id="name"></label>
 <label>Phone<input id="phone" type="tel"></label>
@@ -97,7 +98,33 @@ function history(id,s){
     delete s.log[day];const log=s.log;send(()=>sb.from("datahubstudents").update({log}).eq("id",id));draw()});
    r.append(btn("Edit",()=>{$("day").value=day;draw();$("day").scrollIntoView()}),del);x.append(r);box.append(x)}};
  return d}
+const K=n=>"K"+(+n).toLocaleString();
+function save(id,patch){Object.assign(S[id],patch);send(()=>sb.from("datahubstudents").update(patch).eq("id",id));draw()}
+function money(){
+ const box=$("money"),all=Object.entries(S).sort((a,b)=>a[1].name.localeCompare(b[1].name)),months={};box.replaceChildren();
+ let got=0,due=0,fees=0,dated=0;
+ for(const [,s] of all){got+=+s.paid||0;due+=owes(s);fees+=+s.fee||0;
+  for(const p of s.payments||[]){const m=p.date.slice(0,7);months[m]=(months[m]||0)+p.amount;dated+=p.amount}}
+ const top=el("article");
+ top.append(el("p","Data Hub has collected"),el("h2",K(got)),el("p","This month: "+K(months[today.slice(0,7)]||0)),el("p","Still owed: "+K(due)),el("p","Total course fees: "+K(fees)));
+ for(const m of Object.keys(months).sort().reverse())top.append(el("p",m+": "+K(months[m])));
+ if(got!==dated)top.append(el("p","Paid without a date: "+K(got-dated)));
+ box.append(top);
+ for(const [id,s] of all){
+  const c=el("article"),r=el("div",null,"row"),fee=el("input"),amt=el("input"),on=el("input"),lab=el("label","Course fee (K)");
+  fee.type=amt.type="number";fee.min=amt.min=0;fee.value=+s.fee||0;lab.append(fee);fee.onchange=()=>save(id,{fee:+fee.value||0});
+  amt.placeholder="Amount (K)";on.type="date";on.value=today;
+  r.append(amt,on,btn("Record payment",()=>{const n=+amt.value;if(!(n>0)||!on.value)return say("Enter an amount and date for "+s.name+".");
+   save(id,{paid:(+s.paid||0)+n,payments:[...(s.payments||[]),{date:on.value,amount:n}]})}));
+  c.append(el("strong",s.name),el("p","Paid "+K(s.paid||0)+", balance "+K(owes(s)),owes(s)?"bad":""),lab,r);
+  (s.payments||[]).forEach((p,i)=>{const x=el("div",null,"row entry");
+   const del=btn("Delete",()=>{if(del.textContent==="Delete"){del.textContent="Tap again to delete";return}
+    save(id,{paid:Math.max(0,(+s.paid||0)-p.amount),payments:s.payments.filter((_,j)=>j!==i)})});
+   x.append(el("span",p.date+": "+K(p.amount)),del);c.append(x)});
+  box.append(c)}
+}
 function draw(){
+ money();
  const list=Object.entries(S).sort((a,b)=>a[1].name.localeCompare(b[1].name));
  $("sum").textContent=list.length+" students, K"+list.reduce((t,[,s])=>t+owes(s),0)+" in unpaid fees";
  const m=$("marks"),u=$("stu");m.replaceChildren();u.replaceChildren();
@@ -116,9 +143,9 @@ function draw(){
    if(editing===id)reset();delete S[id];send(()=>sb.from("datahubstudents").delete().eq("id",id));draw()});
   q.append(btn("Edit",()=>{editing=id;F.forEach(f=>$(f).value=s[f]??"");$("save").textContent="Save changes";show("reg")}),del);k.append(q);u.append(k)}
 }
-function show(v){for(const x of ["att","stu","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
+function show(v){for(const x of ["att","stu","money","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
 function reset(){editing=null;["name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent=admin?"Register student":"Register"}
-for(const x of ["att","stu","reg"])$("t-"+x).onclick=()=>show(x);
+for(const x of ["att","stu","money","reg"])$("t-"+x).onclick=()=>show(x);
 function page(v){say("");$("home").hidden=v!=="home";$("head").hidden=v==="home";$("reg").hidden=v!=="reg";$("login").hidden=v!=="login";
  $("sum").textContent=v==="login"?"Admin login":"Student registration"}
 $("as-student").onclick=()=>page("reg");$("as-admin").onclick=()=>page("login");$("back").onclick=()=>page("home");
