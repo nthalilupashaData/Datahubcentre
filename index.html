@@ -60,13 +60,13 @@ function row(d,all){
  if(all)Object.assign(r,{total:+d.total||8,fee:+d.fee||0,paid:+d.paid||0,prior:+d.prior||0});
  return r}
 async function load(){
- const {data,error}=await sb.from("students").select("*").order("name");
+ const {data,error}=await sb.from("Datahubstudents").select("*").order("name");
  if(error)return say("Could not load records: "+error.message);
  S={};for(const x of data)S[x.id]={...x,start:x.start_date||""};draw()}
 function send(job){queue=queue.then(async()=>{const {error}=await job();if(error){say("Not saved: "+error.message);await load()}else say("")}).catch(()=>say("Not saved. Check your connection."))}
 function mark(id,change){const s=S[id],d=$("day").value;if(!d)return;
  s.log={...s.log,[d]:{...(s.log||{})[d],...change}};const log=s.log;
- send(()=>sb.from("students").update({log}).eq("id",id));draw()}
+ send(()=>sb.from("Datahubstudents").update({log}).eq("id",id));draw()}
 function draw(){
  const list=Object.entries(S).sort((a,b)=>a[1].name.localeCompare(b[1].name));
  $("sum").textContent=list.length+" students, K"+list.reduce((t,[,s])=>t+owes(s),0)+" in unpaid fees";
@@ -82,7 +82,7 @@ function draw(){
   const k=el("article"),q=el("div",null,"row");
   k.append(el("strong",s.name),el("p",[s.course,s.start].filter(Boolean).join(", ")),el("p",[s.phone,s.email].filter(Boolean).join(", ")),el("p",done(s)+" of "+s.total+" lessons"),el("p",owes(s)?"Balance K"+owes(s):"No balance",owes(s)?"bad":""));
   const del=btn("Remove",()=>{if(del.textContent==="Remove"){del.textContent="Tap again to remove";return}
-   if(editing===id)reset();delete S[id];send(()=>sb.from("students").delete().eq("id",id));draw()});
+   if(editing===id)reset();delete S[id];send(()=>sb.from("Datahubstudents").delete().eq("id",id));draw()});
   q.append(btn("Edit",()=>{editing=id;F.forEach(f=>$(f).value=s[f]??"");$("save").textContent="Save changes";show("reg")}),del);k.append(q);u.append(k)}
 }
 function show(v){for(const x of ["att","stu","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
@@ -93,7 +93,7 @@ $("save").onclick=async()=>{
  const d={};F.forEach(f=>d[f]=$(f).value.trim());
  if(!d.name||!d.phone){say("Enter your name and phone number.");return}
  $("save").disabled=true;const id=editing;
- const {error}=id?await sb.from("students").update(row(d,true)).eq("id",id):await sb.from("students").insert(row(d,admin));
+ const {error}=id?await sb.from("Datahubstudents").update(row(d,true)).eq("id",id):await sb.from("Datahubstudents").insert(row(d,admin));
  $("save").disabled=false;
  if(error)return say("Not saved: "+error.message);
  reset();
@@ -102,7 +102,7 @@ $("in").onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:
 $("out").onclick=async()=>{await sb.auth.signOut();location.reload()};
 let old={};try{old=JSON.parse(localStorage.getItem("class-register"))||{}}catch(e){}
 $("imp").onclick=async()=>{$("imp").disabled=true;
- const {error}=await sb.from("students").insert(Object.values(old).map(s=>({...row(s,true),log:s.log||{}})));
+ const {error}=await sb.from("Datahubstudents").insert(Object.values(old).map(s=>({...row(s,true),log:s.log||{}})));
  if(error){$("imp").disabled=false;return say("Upload failed: "+error.message)}
  try{localStorage.removeItem("class-register")}catch(e){}
  $("imp").hidden=true;load()};
