@@ -16,7 +16,7 @@ button{cursor:pointer}button[aria-pressed="true"],.main{background:var(--accent)
 label{display:block;margin:10px 0;color:var(--mute)}label input,label select{display:block;width:100%;margin-top:3px}
 article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
-progress{width:100%;accent-color:var(--accent)}.bad{color:var(--bad)}[hidden]{display:none}
+progress{width:100%;accent-color:var(--accent)}.bad{color:var(--bad)}[hidden]{display:none!important}
 h1,#home button{font-family:Sora,system-ui,sans-serif}
 #home{min-height:88vh;display:flex;flex-direction:column;justify-content:center}
 .hero{background:linear-gradient(160deg,#0b4f52,#0b7a70);color:#fff;border-radius:24px 24px 0 0;padding:36px 28px 0}
@@ -63,7 +63,7 @@ button:focus-visible{outline:3px solid #ffc857;outline-offset:2px}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-const sb=supabase.createClient("https://newaxozwlfgpgxgfdlni.supabase.co","sb_publishable___bpDtXkIq2AEq5SLQpADA_4vWvKXWh");
+const sb=supabase.createClient("https://newaxozwlfgpgxgfdlni.supabase.co","sb_publishable___bpDtXkIq2AEq5SLQpADA_4vWvKXWh",{auth:{persistSession:false}});
 const $=i=>document.getElementById(i),F=["name","phone","email","course","start","total","fee","paid","prior"];
 let S={},admin=false,editing=null,queue=Promise.resolve();
 const now=new Date(),today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
