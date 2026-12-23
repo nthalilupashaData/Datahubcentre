@@ -29,20 +29,23 @@ h1,#home button{font-family:Sora,system-ui,sans-serif}
 .choose button:not(.main){border:2px solid var(--accent)}
 button:focus-visible{outline:3px solid #ffc857;outline-offset:2px}
 textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px}.entry{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;margin-top:8px}
+.news{background:#ffc857;color:#14282a;padding:16px 22px}.news h3{margin:0;font-family:Sora,system-ui,sans-serif}.news p{color:#14282a;white-space:pre-line;font-weight:600}
 </style>
 <main>
 <section id="home">
 <div class="hero"><h2>Learn data analysis at Data Hub</h2><p>Register for your class, or sign in to manage students and attendance.</p>
 <div class="bars" aria-hidden="true"><i style="height:28%"></i><i style="height:42%"></i><i style="height:38%"></i><i style="height:60%"></i><i style="height:74%"></i><i style="height:100%"></i></div></div>
+<div id="newsbox" class="news" hidden><h3>Latest news</h3><div id="news"></div></div>
 <div class="choose"><button class="main" id="as-student">Login as student</button><button id="as-admin">Login as admin</button></div>
 </section>
 <header id="head" hidden><button id="back">Back to home</button><h1>Data Hub</h1><p id="sum">Student registration</p></header>
 <p id="note" class="bad" role="status"></p>
-<nav hidden><button id="t-dash" aria-pressed="false">Dashboard</button><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-money" aria-pressed="false">Fees</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
+<nav hidden><button id="t-dash" aria-pressed="false">Dashboard</button><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-money" aria-pressed="false">Fees</button><button id="t-post" aria-pressed="false">News</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
 <section id="dash" hidden></section>
 <section id="att" hidden><label>Date attended<input type="date" id="day"></label><button id="imp" hidden>Upload records saved on this device</button><div id="marks"></div></section>
 <section id="stu" hidden></section>
 <section id="money" hidden></section>
+<section id="post" hidden><label>New announcement<textarea id="body" rows="3" maxlength="500"></textarea></label><button class="main" id="add">Post news</button><div id="posts"></div></section>
 <section id="reg" hidden>
 <label>Full name<input id="name"></label>
 <label>Phone<input id="phone" type="tel"></label>
@@ -160,10 +163,10 @@ function draw(){
    if(editing===id)reset();delete S[id];send(()=>sb.from("datahubstudents").delete().eq("id",id));draw()});
   q.append(btn("Edit",()=>{editing=id;F.forEach(f=>$(f).value=s[f]??"");$("save").textContent="Save changes";show("reg")}),del);k.append(q);u.append(k)}
 }
-function show(v){for(const x of ["dash","att","stu","money","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
+function show(v){for(const x of ["dash","att","stu","money","post","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
 function reset(){editing=null;["course_type","name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent=admin?"Register student":"Register"}
-for(const x of ["dash","att","stu","money","reg"])$("t-"+x).onclick=()=>show(x);
-function page(v){say("");$("home").hidden=v!=="home";$("head").hidden=v==="home";$("reg").hidden=v!=="reg";$("login").hidden=v!=="login";
+for(const x of ["dash","att","stu","money","post","reg"])$("t-"+x).onclick=()=>show(x);
+function page(v){say("");if(v==="home")loadNews();$("home").hidden=v!=="home";$("head").hidden=v==="home";$("reg").hidden=v!=="reg";$("login").hidden=v!=="login";
  $("sum").textContent=v==="login"?"Admin login":"Student registration"}
 $("as-student").onclick=()=>page("reg");$("as-admin").onclick=()=>page("login");$("back").onclick=()=>page("home");
 $("lp").onkeydown=e=>{if(e.key==="Enter")$("in").click()};
@@ -185,6 +188,19 @@ $("imp").onclick=async()=>{$("imp").disabled=true;
  if(error){$("imp").disabled=false;return say("Upload failed: "+error.message)}
  try{localStorage.removeItem("class-register")}catch(e){}
  $("imp").hidden=true;load()};
+async function loadNews(){
+ const {data,error}=await sb.from("news").select("*").order("id",{ascending:false});
+ if(error)return;
+ $("newsbox").hidden=!data.length;$("news").replaceChildren(...data.map(n=>el("p",n.body)));
+ $("posts").replaceChildren(...data.map(n=>{const c=el("article");
+  const del=btn("Delete",async()=>{if(del.textContent==="Delete"){del.textContent="Tap again to delete";return}
+   const {error}=await sb.from("news").delete().eq("id",n.id);say(error?"Not deleted: "+error.message:"");loadNews()});
+  c.append(el("p",n.body),del);return c}))}
+$("add").onclick=async()=>{const body=$("body").value.trim();if(!body)return say("Type the announcement first.");
+ $("add").disabled=true;const {error}=await sb.from("news").insert({body});$("add").disabled=false;
+ if(error)return say("Not posted: "+error.message);$("body").value="";say("");loadNews()};
+loadNews();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadNews()});
 sb.auth.onAuthStateChange((ev,session)=>{if(!session||admin)return;admin=true;
  document.querySelector("nav").hidden=false;$("adm").hidden=false;$("login").hidden=true;$("home").hidden=true;$("head").hidden=false;$("back").hidden=true;
  $("imp").hidden=!Object.keys(old).length;reset();show("dash");setTimeout(load)});
