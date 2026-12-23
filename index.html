@@ -30,13 +30,14 @@ h1,#home button{font-family:Sora,system-ui,sans-serif}
 button:focus-visible{outline:3px solid #ffc857;outline-offset:2px}
 textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px}.entry{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;margin-top:8px}
 .news{background:#ffc857;color:#14282a;padding:16px 22px}.news h3{margin:0;font-family:Sora,system-ui,sans-serif}.news p{color:#14282a;white-space:pre-line;font-weight:600}
+.text{white-space:pre-line}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:8px 6px;border-bottom:1px solid var(--line)}h2,h3{margin:6px 0}
 </style>
 <main>
 <section id="home">
 <div class="hero"><h2>Learn data analysis at Data Hub</h2><p>Register for your class, or sign in to manage students and attendance.</p>
 <div class="bars" aria-hidden="true"><i style="height:28%"></i><i style="height:42%"></i><i style="height:38%"></i><i style="height:60%"></i><i style="height:74%"></i><i style="height:100%"></i></div></div>
-<div id="newsbox" class="news" hidden><h3>Latest news</h3><div id="news"></div></div>
-<div class="choose"><button class="main" id="as-student">Login as student</button><button id="as-admin">Login as admin</button></div>
+<div class="choose"><button class="main" id="as-student">Login as student</button><button id="as-admin">Login as admin</button><button id="go-news">News</button><button id="go-courses">Course details</button></div>
 </section>
 <header id="head" hidden><button id="back">Back to home</button><h1>Data Hub</h1><p id="sum">Student registration</p></header>
 <p id="note" class="bad" role="status"></p>
@@ -45,7 +46,10 @@ textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink
 <section id="att" hidden><label>Date attended<input type="date" id="day"></label><button id="imp" hidden>Upload records saved on this device</button><div id="marks"></div></section>
 <section id="stu" hidden></section>
 <section id="money" hidden></section>
-<section id="post" hidden><label>New announcement<textarea id="body" rows="3" maxlength="500"></textarea></label><button class="main" id="add">Post news</button><div id="posts"></div></section>
+<section id="post" hidden><label>Show on<select id="kind"><option value="news">News page</option><option value="course">Course details page</option></select></label>
+<label>Text<textarea id="body" rows="3" maxlength="2000"></textarea></label><button class="main" id="add">Post</button><div id="posts"></div></section>
+<section id="pnews" hidden></section>
+<section id="courses" hidden><article><h2>Data Analysis for Beginners</h2><p>Excel • SQL • Power BI</p><p>Learn to organise, analyse and present data. No previous data analysis experience is needed.</p></article><article><h3>Course options</h3><table><tr><td></td><th>Online</th><th>Physical</th></tr><tr><th>Duration</th><td>3 months</td><td>2 months</td></tr><tr><th>Lessons per week</th><td>2 (1 hr)</td><td>1 (1 hr 30 minutes)</td></tr><tr><th>Total lessons</th><td>24</td><td>8</td></tr><tr><th>Group size</th><td>5 students</td><td>10 students</td></tr></table><p><strong>Fee: K3,000 for the full course</strong></p></article><article><h3>What you’ll learn</h3><p><strong>Excel:</strong> Clean, organise and summarise data using formulas, PivotTables and charts.</p><p><strong>SQL:</strong> Retrieve, filter and combine data from databases.</p><p><strong>Power BI:</strong> Build interactive dashboards and reports.</p></article><article><h3>Requirements</h3><ul><li>A PC</li><li>A stable internet connection (for online lessons)</li></ul><h3>Certification</h3><p>A certificate is awarded to students who complete the course work and meet the attendance requirement.</p></article><article><h3>Terms and Conditions</h3><p><strong>Schedule:</strong> Students choose a class time at registration and are expected to keep it for the whole course.</p><p><strong>Rescheduling:</strong> Group lessons will not be moved for individual students.</p><p><strong>Missed lessons:</strong> Missed lessons will not be repeated. Recordings and class materials will be shared where available.</p><p><strong>Attendance:</strong> Students who miss more than two lessons will not receive a certificate until they make up the missed work.</p><p><strong>Lateness:</strong> Lessons start on time and will not be restarted for late students.</p><p><strong>Cancellation by us:</strong> If we cancel a lesson, we will arrange a replacement at no extra cost.</p><p><strong>Payment:</strong> The course fee must be paid as agreed for the student to continue attending.</p><p><strong>Refunds:</strong> Fees are refundable only if requested at least 7 days before the course starts, or if we cancel the course.</p><p><strong>Acceptance:</strong> By registering, you agree to these terms and conditions.</p></article><div id="posted"></div></section>
 <section id="reg" hidden>
 <label>Full name<input id="name"></label>
 <label>Phone<input id="phone" type="tel"></label>
@@ -59,6 +63,7 @@ textarea{font:inherit;width:100%;margin-top:8px;padding:9px 11px;color:var(--ink
 <label>Amount paid (K)<input id="paid" type="number" min="0"></label>
 <label>Lessons already attended before using this app<input id="prior" type="number" min="0" value="0"></label>
 </div>
+<p>By registering, you agree to the terms and conditions on the Course details page.</p>
 <button class="main" id="save">Register</button>
 
 </section>
@@ -166,9 +171,9 @@ function draw(){
 function show(v){for(const x of ["dash","att","stu","money","post","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
 function reset(){editing=null;["course_type","name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent=admin?"Register student":"Register"}
 for(const x of ["dash","att","stu","money","post","reg"])$("t-"+x).onclick=()=>show(x);
-function page(v){say("");if(v==="home")loadNews();$("home").hidden=v!=="home";$("head").hidden=v==="home";$("reg").hidden=v!=="reg";$("login").hidden=v!=="login";
- $("sum").textContent=v==="login"?"Admin login":"Student registration"}
-$("as-student").onclick=()=>page("reg");$("as-admin").onclick=()=>page("login");$("back").onclick=()=>page("home");
+function page(v){say("");if(v!=="reg"&&v!=="login")loadNews();$("pnews").hidden=v!=="news";$("courses").hidden=v!=="courses";$("home").hidden=v!=="home";$("head").hidden=v==="home";$("reg").hidden=v!=="reg";$("login").hidden=v!=="login";
+ $("sum").textContent={login:"Admin login",news:"News",courses:"Course details",reg:"Student registration"}[v]||""}
+$("go-news").onclick=()=>page("news");$("go-courses").onclick=()=>page("courses");$("as-student").onclick=()=>page("reg");$("as-admin").onclick=()=>page("login");$("back").onclick=()=>page("home");
 $("lp").onkeydown=e=>{if(e.key==="Enter")$("in").click()};
 $("day").onchange=draw;
 $("save").onclick=async()=>{
@@ -191,13 +196,15 @@ $("imp").onclick=async()=>{$("imp").disabled=true;
 async function loadNews(){
  const {data,error}=await sb.from("news").select("*").order("id",{ascending:false});
  if(error)return;
- $("newsbox").hidden=!data.length;$("news").replaceChildren(...data.map(n=>el("p",n.body)));
+ for(const [box,k,none] of [["pnews","news","No news yet."],["posted","course",""]]){
+  const items=data.filter(n=>(n.kind||"news")===k).map(n=>el("article",n.body,"text"));
+  $(box).replaceChildren(...(items.length?items:(none?[el("p",none)]:[])))}
  $("posts").replaceChildren(...data.map(n=>{const c=el("article");
   const del=btn("Delete",async()=>{if(del.textContent==="Delete"){del.textContent="Tap again to delete";return}
    const {error}=await sb.from("news").delete().eq("id",n.id);say(error?"Not deleted: "+error.message:"");loadNews()});
-  c.append(el("p",n.body),del);return c}))}
+  c.append(el("strong",n.kind==="course"?"Course details":"News"),el("p",n.body,"text"),del);return c}))}
 $("add").onclick=async()=>{const body=$("body").value.trim();if(!body)return say("Type the announcement first.");
- $("add").disabled=true;const {error}=await sb.from("news").insert({body});$("add").disabled=false;
+ $("add").disabled=true;const {error}=await sb.from("news").insert({body,kind:$("kind").value});$("add").disabled=false;
  if(error)return say("Not posted: "+error.message);$("body").value="";say("");loadNews()};
 loadNews();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadNews()});
