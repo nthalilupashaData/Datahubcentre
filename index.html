@@ -1,9 +1,10 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Class Register</title>
+<title>Data Hub</title>
 <meta name="claude:search" content="A student registration and attendance tracker for a small training business. Register students, record fees, mark each class present, absent or rescheduled, and see lesson progress and balances.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
+@import url(https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap);
 :root{--bg:#f3f6f5;--card:#fff;--ink:#14282a;--mute:#566b6c;--line:#cfdcda;--accent:#0b6e69;--on:#fff;--bad:#a93a32;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101c1d;--card:#182829;--ink:#e6f0ee;--mute:#9db3b2;--line:#31494a;--accent:#57c5bb;--on:#08201e;--bad:#ff9a90;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#101c1d;--card:#182829;--ink:#e6f0ee;--mute:#9db3b2;--line:#31494a;--accent:#57c5bb;--on:#08201e;--bad:#ff9a90;color-scheme:dark}
@@ -16,15 +17,30 @@ label{display:block;margin:10px 0;color:var(--mute)}label input,label select{dis
 article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
 progress{width:100%;accent-color:var(--accent)}.bad{color:var(--bad)}[hidden]{display:none}
+h1,#home button{font-family:Sora,system-ui,sans-serif}
+#home{min-height:88vh;display:flex;flex-direction:column;justify-content:center}
+.hero{background:linear-gradient(160deg,#0b4f52,#0b7a70);color:#fff;border-radius:24px 24px 0 0;padding:36px 28px 0}
+.hero h2{font:700 clamp(2.2rem,9vw,3.4rem)/1.08 Sora,system-ui,sans-serif;margin:0 0 12px}
+.hero p{color:#d5f0ec;max-width:30ch}
+.bars{display:flex;align-items:flex-end;gap:10px;height:110px;margin-top:24px}
+.bars i{flex:1;background:#8fe3d6;border-radius:6px 6px 0 0}.bars i:last-child{background:#ffc857}
+.choose{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 24px 24px;padding:22px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.choose button{padding:16px;font-weight:600;border-radius:12px}
+.choose button:not(.main){border:2px solid var(--accent)}
+button:focus-visible{outline:3px solid #ffc857;outline-offset:2px}
 </style>
 <main>
-<h1>Class Register</h1>
-<p id="sum">Student registration</p>
+<section id="home">
+<div class="hero"><h2>Learn data analysis at Data Hub</h2><p>Register for your class, or sign in to manage students and attendance.</p>
+<div class="bars" aria-hidden="true"><i style="height:28%"></i><i style="height:42%"></i><i style="height:38%"></i><i style="height:60%"></i><i style="height:74%"></i><i style="height:100%"></i></div></div>
+<div class="choose"><button class="main" id="as-student">Login as student</button><button id="as-admin">Login as admin</button></div>
+</section>
+<header id="head" hidden><button id="back">Back to home</button><h1>Data Hub</h1><p id="sum">Student registration</p></header>
 <p id="note" class="bad" role="status"></p>
 <nav hidden><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
 <section id="att" hidden><label>Class date<input type="date" id="day"></label><button id="imp" hidden>Upload records saved on this device</button><div id="marks"></div></section>
 <section id="stu" hidden></section>
-<section id="reg">
+<section id="reg" hidden>
 <label>Full name<input id="name"></label>
 <label>Phone<input id="phone" type="tel"></label>
 <label>Email<input id="email" type="email"></label>
@@ -37,10 +53,12 @@ progress{width:100%;accent-color:var(--accent)}.bad{color:var(--bad)}[hidden]{di
 <label>Lessons already attended before using this app<input id="prior" type="number" min="0" value="0"></label>
 </div>
 <button class="main" id="save">Register</button>
-<details id="login"><summary>Admin login</summary>
+
+</section>
+<section id="login" hidden>
 <label>Email<input id="le" type="email" autocomplete="username"></label>
 <label>Password<input id="lp" type="password" autocomplete="current-password"></label>
-<button id="in">Log in</button></details>
+<button class="main" id="in">Log in</button>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -88,6 +106,10 @@ function draw(){
 function show(v){for(const x of ["att","stu","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
 function reset(){editing=null;["name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent=admin?"Register student":"Register"}
 for(const x of ["att","stu","reg"])$("t-"+x).onclick=()=>show(x);
+function page(v){say("");$("home").hidden=v!=="home";$("head").hidden=v==="home";$("reg").hidden=v!=="reg";$("login").hidden=v!=="login";
+ $("sum").textContent=v==="login"?"Admin login":"Student registration"}
+$("as-student").onclick=()=>page("reg");$("as-admin").onclick=()=>page("login");$("back").onclick=()=>page("home");
+$("lp").onkeydown=e=>{if(e.key==="Enter")$("in").click()};
 $("day").onchange=draw;
 $("save").onclick=async()=>{
  const d={};F.forEach(f=>d[f]=$(f).value.trim());
@@ -107,7 +129,7 @@ $("imp").onclick=async()=>{$("imp").disabled=true;
  try{localStorage.removeItem("class-register")}catch(e){}
  $("imp").hidden=true;load()};
 sb.auth.onAuthStateChange((ev,session)=>{if(!session||admin)return;admin=true;
- document.querySelector("nav").hidden=false;$("adm").hidden=false;$("login").hidden=true;
+ document.querySelector("nav").hidden=false;$("adm").hidden=false;$("login").hidden=true;$("home").hidden=true;$("head").hidden=false;$("back").hidden=true;
  $("imp").hidden=!Object.keys(old).length;reset();show("att");setTimeout(load)});
 document.addEventListener("visibilitychange",()=>{if(admin&&!document.hidden)queue.then(load)});
 </script>
