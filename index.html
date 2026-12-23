@@ -19,72 +19,95 @@ progress{width:100%;accent-color:var(--accent)}.bad{color:var(--bad)}[hidden]{di
 </style>
 <main>
 <h1>Class Register</h1>
-<p id="sum">Loading your students…</p>
+<p id="sum">Student registration</p>
 <p id="note" class="bad" role="status"></p>
-<nav><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-reg" aria-pressed="false">Register</button></nav>
-<section id="att"><label>Class date<input type="date" id="day"></label><div id="marks"></div></section>
+<nav hidden><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-reg" aria-pressed="false">Register</button><button id="out">Log out</button></nav>
+<section id="att" hidden><label>Class date<input type="date" id="day"></label><button id="imp" hidden>Upload records saved on this device</button><div id="marks"></div></section>
 <section id="stu" hidden></section>
-<section id="reg" hidden>
+<section id="reg">
 <label>Full name<input id="name"></label>
 <label>Phone<input id="phone" type="tel"></label>
 <label>Email<input id="email" type="email"></label>
 <label>Course<input id="course" value="Data analysis"></label>
 <label>Start date<input id="start" type="date"></label>
+<div id="adm" hidden>
 <label>Lessons in course<input id="total" type="number" min="1" value="8"></label>
 <label>Course fee (K)<input id="fee" type="number" min="0"></label>
 <label>Amount paid (K)<input id="paid" type="number" min="0"></label>
 <label>Lessons already attended before using this app<input id="prior" type="number" min="0" value="0"></label>
-<button class="main" id="save" disabled>Register student</button>
+</div>
+<button class="main" id="save">Register</button>
+<details id="login"><summary>Admin login</summary>
+<label>Email<input id="le" type="email" autocomplete="username"></label>
+<label>Password<input id="lp" type="password" autocomplete="current-password"></label>
+<button id="in">Log in</button></details>
 </section>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+const sb=supabase.createClient("https://newaxozwlfgpgxgfdlni.supabase.co","sb_publishable___bpDtXkIq2AEq5SLQpADA_4vWvKXWh");
 const $=i=>document.getElementById(i),F=["name","phone","email","course","start","total","fee","paid","prior"];
-const KEY="class-register";let S={},db=null,path="",editing=null,queue=Promise.resolve();
-const now=new Date();$("day").value=$("start").value=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+let S={},admin=false,editing=null,queue=Promise.resolve();
+const now=new Date(),today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$("day").value=$("start").value=today;
+const say=t=>$("note").textContent=t;
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(text,fn,on){const b=el("button",text);b.type="button";if(on!=null)b.setAttribute("aria-pressed",on);b.onclick=fn;return b}
 const done=s=>(+s.prior||0)+Object.values(s.log||{}).filter(a=>a.status==="Present").length;
 const owes=s=>Math.max(0,(+s.fee||0)-(+s.paid||0));
-function store(id,data){
- if(data)S[id]=data;else delete S[id];
- if(db){queue=queue.then(()=>{const d=db.doc(path+"/"+id);return data?d.set(data):d.delete()}).then(()=>$("note").textContent="").catch(()=>$("note").textContent="That change did not save. Check your connection and try again.")}
- else try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$("note").textContent="This browser cannot save your changes."}
- draw()}
-function mark(id,change){const s=S[id],d=$("day").value;if(!d)return;store(id,{...s,log:{...s.log,[d]:{...(s.log||{})[d],...change}}})}
+function row(d,all){
+ const r={name:d.name,phone:d.phone,email:d.email,course:d.course,start_date:d.start||null};
+ if(all)Object.assign(r,{total:+d.total||8,fee:+d.fee||0,paid:+d.paid||0,prior:+d.prior||0});
+ return r}
+async function load(){
+ const {data,error}=await sb.from("students").select("*").order("name");
+ if(error)return say("Could not load records: "+error.message);
+ S={};for(const x of data)S[x.id]={...x,start:x.start_date||""};draw()}
+function send(job){queue=queue.then(async()=>{const {error}=await job();if(error){say("Not saved: "+error.message);await load()}else say("")}).catch(()=>say("Not saved. Check your connection."))}
+function mark(id,change){const s=S[id],d=$("day").value;if(!d)return;
+ s.log={...s.log,[d]:{...(s.log||{})[d],...change}};const log=s.log;
+ send(()=>sb.from("students").update({log}).eq("id",id));draw()}
 function draw(){
  const list=Object.entries(S).sort((a,b)=>a[1].name.localeCompare(b[1].name));
  $("sum").textContent=list.length+" students, K"+list.reduce((t,[,s])=>t+owes(s),0)+" in unpaid fees";
  const m=$("marks"),u=$("stu");m.replaceChildren();u.replaceChildren();
- if(!list.length){m.append(el("p","No students yet. Open Register to add your first one."));u.append(el("p","Registered students will appear here."))}
+ if(!list.length){m.append(el("p","No students yet."));u.append(el("p","Registered students will appear here."))}
  for(const [id,s] of list){
   const a=(s.log||{})[$("day").value]||{},c=el("article"),r=el("div",null,"row");
   c.append(el("strong",s.name),el("p",done(s)+" of "+s.total+" lessons attended"));
   for(const v of ["Present","Absent","Rescheduled"])r.append(btn(v,()=>mark(id,{status:v}),a.status===v));
   r.append(btn(a.assignment?"Assignment received":"Assignment not in",()=>mark(id,{assignment:!a.assignment}),!!a.assignment));
-  const t=el("input");t.placeholder="Topic covered";t.setAttribute("aria-label","Topic for "+s.name);t.value=a.topic||"";t.onchange=()=>mark(id,{topic:t.value});
-  c.append(r,t);t.style.cssText="width:100%;margin-top:8px";m.append(c);
-  const k=el("article"),p=el("progress"),q=el("div",null,"row");p.max=+s.total||1;p.value=done(s);
-  k.append(el("strong",s.name),el("p",s.course+", started "+s.start),el("p",[s.phone,s.email].filter(Boolean).join(", ")),p,el("p",done(s)+" of "+s.total+" lessons"),el("p",owes(s)?"Balance K"+owes(s):"No balance",owes(s)?"bad":""));
-  const del=btn("Remove",()=>{if(del.textContent==="Remove"){del.textContent="Tap again to remove";return}if(editing===id)reset();store(id,null)});
+  const t=el("input");t.placeholder="Topic covered";t.value=a.topic||"";t.style.cssText="width:100%;margin-top:8px";t.onchange=()=>mark(id,{topic:t.value});
+  c.append(r,t);m.append(c);
+  const k=el("article"),q=el("div",null,"row");
+  k.append(el("strong",s.name),el("p",[s.course,s.start].filter(Boolean).join(", ")),el("p",[s.phone,s.email].filter(Boolean).join(", ")),el("p",done(s)+" of "+s.total+" lessons"),el("p",owes(s)?"Balance K"+owes(s):"No balance",owes(s)?"bad":""));
+  const del=btn("Remove",()=>{if(del.textContent==="Remove"){del.textContent="Tap again to remove";return}
+   if(editing===id)reset();delete S[id];send(()=>sb.from("students").delete().eq("id",id));draw()});
   q.append(btn("Edit",()=>{editing=id;F.forEach(f=>$(f).value=s[f]??"");$("save").textContent="Save changes";show("reg")}),del);k.append(q);u.append(k)}
 }
 function show(v){for(const x of ["att","stu","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
-function reset(){editing=null;["name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent="Register student"}
+function reset(){editing=null;["name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent=admin?"Register student":"Register"}
 for(const x of ["att","stu","reg"])$("t-"+x).onclick=()=>show(x);
 $("day").onchange=draw;
-$("save").onclick=()=>{
- if(!$("name").value.trim()){$("note").textContent="Enter the student’s name.";return}
- const id=editing||"s"+Date.now(),data={...S[id]};F.forEach(f=>data[f]=$(f).value.trim());
- reset();store(id,data);show("stu")};
-function ready(){$("save").disabled=false;draw()}
-function local(){try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}$("note").textContent="Records are saved on this device only.";ready()}
-(async()=>{
- if(!window.claude)return local();
- const [d,user]=await Promise.all([claude.use("db"),claude.use("user")]);
- if(!d||!user)return local();
- db=d;path="data/users/"+await user.id()+"/register/students";
- db.collection(path).onSnapshot(snap=>{S={};snap.docs.forEach(x=>S[x.id]=x.data());
-  const f=document.activeElement;if(f&&f.closest("#marks")&&f.tagName==="INPUT")return;ready()},
-  ()=>$("note").textContent="Your records could not be loaded. Reload the page to try again.");
-})();
+$("save").onclick=async()=>{
+ const d={};F.forEach(f=>d[f]=$(f).value.trim());
+ if(!d.name||!d.phone){say("Enter your name and phone number.");return}
+ $("save").disabled=true;const id=editing;
+ const {error}=id?await sb.from("students").update(row(d,true)).eq("id",id):await sb.from("students").insert(row(d,admin));
+ $("save").disabled=false;
+ if(error)return say("Not saved: "+error.message);
+ reset();
+ if(admin){say("");await load();show("stu")}else say("Thank you, your registration has been received.")};
+$("in").onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$("le").value.trim(),password:$("lp").value});$("lp").value="";say(error?"Login failed: "+error.message:"")};
+$("out").onclick=async()=>{await sb.auth.signOut();location.reload()};
+let old={};try{old=JSON.parse(localStorage.getItem("class-register"))||{}}catch(e){}
+$("imp").onclick=async()=>{$("imp").disabled=true;
+ const {error}=await sb.from("students").insert(Object.values(old).map(s=>({...row(s,true),log:s.log||{}})));
+ if(error){$("imp").disabled=false;return say("Upload failed: "+error.message)}
+ try{localStorage.removeItem("class-register")}catch(e){}
+ $("imp").hidden=true;load()};
+sb.auth.onAuthStateChange((ev,session)=>{if(!session||admin)return;admin=true;
+ document.querySelector("nav").hidden=false;$("adm").hidden=false;$("login").hidden=true;
+ $("imp").hidden=!Object.keys(old).length;reset();show("att");setTimeout(load)});
+document.addEventListener("visibilitychange",()=>{if(admin&&!document.hidden)queue.then(load)});
 </script>
