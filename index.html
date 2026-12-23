@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Class Register</title>
+<meta name="claude:search" content="A student registration and attendance tracker for a small training business. Register students, record fees, mark each class present, absent or rescheduled, and see lesson progress and balances.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#14282a;--mute:#566b6c;--line:#cfdcda;--accent:#0b6e69;--on:#fff;--bad:#a93a32;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101c1d;--card:#182829;--ink:#e6f0ee;--mute:#9db3b2;--line:#31494a;--accent:#57c5bb;--on:#08201e;--bad:#ff9a90;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101c1d;--card:#182829;--ink:#e6f0ee;--mute:#9db3b2;--line:#31494a;--accent:#57c5bb;--on:#08201e;--bad:#ff9a90;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}h1{margin:0 0 4px;font-size:1.6rem}p{margin:4px 0;color:var(--mute)}
+nav{display:flex;gap:6px;margin:14px 0}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+button{cursor:pointer}button[aria-pressed="true"],.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+label{display:block;margin:10px 0;color:var(--mute)}label input,label select{display:block;width:100%;margin-top:3px}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+progress{width:100%;accent-color:var(--accent)}.bad{color:var(--bad)}[hidden]{display:none}
+</style>
+<main>
+<h1>Class Register</h1>
+<p id="sum">Loading your students…</p>
+<p id="note" class="bad" role="status"></p>
+<nav><button id="t-att" aria-pressed="true">Attendance</button><button id="t-stu" aria-pressed="false">Students</button><button id="t-reg" aria-pressed="false">Register</button></nav>
+<section id="att"><label>Class date<input type="date" id="day"></label><div id="marks"></div></section>
+<section id="stu" hidden></section>
+<section id="reg" hidden>
+<label>Full name<input id="name"></label>
+<label>Phone<input id="phone" type="tel"></label>
+<label>Email<input id="email" type="email"></label>
+<label>Course<input id="course" value="Data analysis"></label>
+<label>Start date<input id="start" type="date"></label>
+<label>Lessons in course<input id="total" type="number" min="1" value="8"></label>
+<label>Course fee (K)<input id="fee" type="number" min="0"></label>
+<label>Amount paid (K)<input id="paid" type="number" min="0"></label>
+<label>Lessons already attended before using this app<input id="prior" type="number" min="0" value="0"></label>
+<button class="main" id="save" disabled>Register student</button>
+</section>
+</main>
+<script>
+const $=i=>document.getElementById(i),F=["name","phone","email","course","start","total","fee","paid","prior"];
+const KEY="class-register";let S={},db=null,path="",editing=null,queue=Promise.resolve();
+const now=new Date();$("day").value=$("start").value=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(text,fn,on){const b=el("button",text);b.type="button";if(on!=null)b.setAttribute("aria-pressed",on);b.onclick=fn;return b}
+const done=s=>(+s.prior||0)+Object.values(s.log||{}).filter(a=>a.status==="Present").length;
+const owes=s=>Math.max(0,(+s.fee||0)-(+s.paid||0));
+function store(id,data){
+ if(data)S[id]=data;else delete S[id];
+ if(db){queue=queue.then(()=>{const d=db.doc(path+"/"+id);return data?d.set(data):d.delete()}).then(()=>$("note").textContent="").catch(()=>$("note").textContent="That change did not save. Check your connection and try again.")}
+ else try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$("note").textContent="This browser cannot save your changes."}
+ draw()}
+function mark(id,change){const s=S[id],d=$("day").value;if(!d)return;store(id,{...s,log:{...s.log,[d]:{...(s.log||{})[d],...change}}})}
+function draw(){
+ const list=Object.entries(S).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+ $("sum").textContent=list.length+" students, K"+list.reduce((t,[,s])=>t+owes(s),0)+" in unpaid fees";
+ const m=$("marks"),u=$("stu");m.replaceChildren();u.replaceChildren();
+ if(!list.length){m.append(el("p","No students yet. Open Register to add your first one."));u.append(el("p","Registered students will appear here."))}
+ for(const [id,s] of list){
+  const a=(s.log||{})[$("day").value]||{},c=el("article"),r=el("div",null,"row");
+  c.append(el("strong",s.name),el("p",done(s)+" of "+s.total+" lessons attended"));
+  for(const v of ["Present","Absent","Rescheduled"])r.append(btn(v,()=>mark(id,{status:v}),a.status===v));
+  r.append(btn(a.assignment?"Assignment received":"Assignment not in",()=>mark(id,{assignment:!a.assignment}),!!a.assignment));
+  const t=el("input");t.placeholder="Topic covered";t.setAttribute("aria-label","Topic for "+s.name);t.value=a.topic||"";t.onchange=()=>mark(id,{topic:t.value});
+  c.append(r,t);t.style.cssText="width:100%;margin-top:8px";m.append(c);
+  const k=el("article"),p=el("progress"),q=el("div",null,"row");p.max=+s.total||1;p.value=done(s);
+  k.append(el("strong",s.name),el("p",s.course+", started "+s.start),el("p",[s.phone,s.email].filter(Boolean).join(", ")),p,el("p",done(s)+" of "+s.total+" lessons"),el("p",owes(s)?"Balance K"+owes(s):"No balance",owes(s)?"bad":""));
+  const del=btn("Remove",()=>{if(del.textContent==="Remove"){del.textContent="Tap again to remove";return}if(editing===id)reset();store(id,null)});
+  q.append(btn("Edit",()=>{editing=id;F.forEach(f=>$(f).value=s[f]??"");$("save").textContent="Save changes";show("reg")}),del);k.append(q);u.append(k)}
+}
+function show(v){for(const x of ["att","stu","reg"]){$(x).hidden=x!==v;$("t-"+x).setAttribute("aria-pressed",x===v)}}
+function reset(){editing=null;["name","phone","email","fee","paid"].forEach(f=>$(f).value="");$("prior").value=0;$("save").textContent="Register student"}
+for(const x of ["att","stu","reg"])$("t-"+x).onclick=()=>show(x);
+$("day").onchange=draw;
+$("save").onclick=()=>{
+ if(!$("name").value.trim()){$("note").textContent="Enter the student’s name.";return}
+ const id=editing||"s"+Date.now(),data={...S[id]};F.forEach(f=>data[f]=$(f).value.trim());
+ reset();store(id,data);show("stu")};
+function ready(){$("save").disabled=false;draw()}
+function local(){try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}$("note").textContent="Records are saved on this device only.";ready()}
+(async()=>{
+ if(!window.claude)return local();
+ const [d,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+ if(!d||!user)return local();
+ db=d;path="data/users/"+await user.id()+"/register/students";
+ db.collection(path).onSnapshot(snap=>{S={};snap.docs.forEach(x=>S[x.id]=x.data());
+  const f=document.activeElement;if(f&&f.closest("#marks")&&f.tagName==="INPUT")return;ready()},
+  ()=>$("note").textContent="Your records could not be loaded. Reload the page to try again.");
+})();
+</script>
